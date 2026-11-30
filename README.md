@@ -71,3 +71,13 @@ npm run build               # static export in out/
 The extractor reads the sheets `SPLY`, `SPLM`, `SPLY -CAT HEAD WISE`, `SPLM-CAT HEAD WISE`,
 `Outlet Target - OPS`, `Outlet(SPLY)`, `Outlet(SPLM)` and `CAT 3 Responsible Person Wise`.
 If any of those sheets is renamed, update `scripts/extract.py`.
+
+## Automatic retry of Coolify deployments
+
+Coolify tries each deployment once. `.github/workflows/coolify-retry.yml` (runs in Shwapno-AI/bpr only) watches the
+deployment of each push and restarts it up to three times if it fails. It does nothing until these repository secrets
+are set in Settings > Secrets and variables > Actions:
+
+- `COOLIFY_URL`: the address of the Coolify panel (it must be reachable from the internet, with the API enabled)
+- `COOLIFY_TOKEN`: a Coolify API token with the read and deploy permissions
+- `COOLIFY_APP_UUID`: the application's id (the last part of its address in Coolify)

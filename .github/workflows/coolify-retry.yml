@@ -1,0 +1,33 @@
+name: Retry Coolify deployment
+
+# Coolify deploys each push once. If that fails (e.g. its download from GitHub is cut off), this starts it again.
+# Off until the secrets COOLIFY_URL, COOLIFY_TOKEN and COOLIFY_APP_UUID are set (see README).
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: coolify-retry
+  cancel-in-progress: true
+
+jobs:
+  watch:
+    if: github.repository == 'Shwapno-AI/bpr'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/coolify-retry.mjs
+        env:
+          COOLIFY_URL: ${{ secrets.COOLIFY_URL }}
+          COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
+          COOLIFY_APP_UUID: ${{ secrets.COOLIFY_APP_UUID }}
+          COMMIT_SHA: ${{ github.sha }}
