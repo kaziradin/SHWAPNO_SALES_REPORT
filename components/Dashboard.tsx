@@ -12,6 +12,7 @@ import FilterBar, { CMP_LABEL, SEGMENT_LABELS, type Cmp } from "./FilterBar";
 import Overview from "./Overview";
 import Daily from "./Daily";
 import Stores from "./Stores";
+import { ARCHIVED, loadMonthFile, type MonthKey } from "@/lib/months";
 import { WIDE, WideCells } from "./HeadMeasures";
 
 type Tab = "overview" | "heads" | "daily" | "stores";
@@ -21,6 +22,21 @@ export default function Dashboard({ report, months, daily }: { report: Report; m
   const [segment, setSegment] = useState<SegmentKey>("all");
   // the Overview and Category heads tabs are hidden for now, so the page opens on the day-wise tab
   const [tab, setTab] = useState<Tab>("daily");
+  // the month of the two tabs: the current month (data/) by default, or a frozen month from data/archive/
+  const currentMonth = daily.asOf.slice(0, 7);
+  const frozen = ARCHIVED.filter((m) => m.month !== currentMonth);
+  const [dataMonth, setDataMonth] = useState<MonthKey>(null);
+  const [monthDaily, setMonthDaily] = useState<DailyData | null>(null);
+  useEffect(() => {
+    if (!dataMonth) return;
+    let live = true;
+    setMonthDaily(null);
+    loadMonthFile(dataMonth, "daily").then((d) => {
+      if (live) setMonthDaily(d);
+    });
+    return () => { live = false; };
+  }, [dataMonth]);
+  const shownDaily = dataMonth ? monthDaily : daily;
   // months are sorted newest first; the latest month is the default
   const [month, setMonth] = useState(months[0]?.month ?? "");
   const monthData = months.find((m) => m.month === month) ?? months[0];
@@ -90,10 +106,19 @@ export default function Dashboard({ report, months, daily }: { report: Report; m
             {tab === "overview" && monthData
               ? <>Till {longDate(monthData.asOf)} · {monthData.periodLabel} · compared with the {CMP_LABEL[cmp].long}</>
               : tab === "daily" || tab === "stores"
-                ? <>Till {longDate(daily.asOf)} · {daily.periodLabel} · each day compared with the same day last year</>
+                ? <>Till {longDate((shownDaily ?? daily).asOf)} · {(shownDaily ?? daily).periodLabel} · each day compared with the same day last year</>
                 : <>Till {longDate(report.asOf)} · {report.periodLabel} · compared with the {CMP_LABEL[cmp].long}</>}
           </div>
         </div>
+        {(tab === "daily" || tab === "stores") && frozen.length > 0 && (
+          <label className="month-pick">
+            <span>Month</span>
+            <select value={dataMonth ?? ""} onChange={(e) => setDataMonth(e.target.value || null)}>
+              <option value="">{monthName(currentMonth)}</option>
+              {frozen.map((m) => <option key={m.month} value={m.month}>{monthName(m.month)} (final)</option>)}
+            </select>
+          </label>
+        )}
         {tab !== "overview" && tab !== "daily" && tab !== "stores" && <div className="controls">
           <div className="seg" role="group" aria-label="Comparison period">
             {(["sply", "splm"] as Cmp[]).map((c) => (
@@ -123,12 +148,14 @@ export default function Dashboard({ report, months, daily }: { report: Report; m
         </>
       )}
       {tab === "heads" && <Heads report={report} cmp={cmp} daily={daily} onCmp={setCmp} />}
-      {tab === "daily" && <Daily daily={daily} />}
-      {tab === "stores" && <Stores />}
+      {tab === "daily" && (shownDaily
+        ? <Daily key={dataMonth ?? "current"} daily={shownDaily} month={dataMonth} />
+        : <p className="hint">Loading {monthName(dataMonth ?? currentMonth)}…</p>)}
+      {tab === "stores" && <Stores key={dataMonth ?? "current"} month={dataMonth} />}
 
       <p className="foot">
-        Source: {tab === "daily" ? daily.sourceFile : report.sourceFile} · data extracted{" "}
-        {(tab === "daily" ? daily.generatedAt : report.generatedAt).replace("T", " ")}
+        Source: {tab === "daily" ? (shownDaily ?? daily).sourceFile : report.sourceFile} · data extracted{" "}
+        {(tab === "daily" ? (shownDaily ?? daily).generatedAt : report.generatedAt).replace("T", " ")}
       </p>
     </main>
     </div>

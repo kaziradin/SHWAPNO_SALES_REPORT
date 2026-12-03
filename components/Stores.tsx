@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { loadMonthFile, type MonthKey } from "@/lib/months";
 import type { DailyData, OutletCatData, StoreRow, StoresData } from "@/lib/types";
 import { arrowOf, crOrDash, crSigned, full, growth, pct, signedPct, titleCase, toneOfNum } from "@/lib/format";
 import { CMP_SHORT, CMP_WORD, type Cmp, dayLong, SHOWN_DIVISIONS, storeKey, type StoreGroup, type StoreType, uniqSorted } from "@/lib/daily";
@@ -397,26 +398,26 @@ function OutletDrill({ code, name, data, cmp, short, onClose }: {
 
 /** The Store wise performance tab: one row per outlet, with its area and status.
  *  The filters sit in a panel beside the table, as on the Category wise performance tab. */
-export default function Stores() {
+export default function Stores({ month = null }: { month?: MonthKey }) {
   const [data, setData] = useState<StoresData | null>(null);
   const [daily, setDaily] = useState<DailyData | null>(null);
 
   useEffect(() => {
     let live = true;
-    import("@/data/stores.json").then((m) => {
-      if (live) setData(m.default as unknown as StoresData);
+    loadMonthFile(month, "stores").then((d) => {
+      if (live) setData(d);
     });
-    import("@/data/daily.json").then((m) => {
-      if (live) setDaily(m.default as unknown as DailyData);
+    loadMonthFile(month, "daily").then((d) => {
+      if (live) setDaily(d);
     });
     return () => { live = false; };
-  }, []);
+  }, [month]);
 
   if (!data || !daily) return <p className="hint">Loading the store figures…</p>;
-  return <StoreTable data={data} daily={daily} />;
+  return <StoreTable data={data} daily={daily} month={month} />;
 }
 
-function StoreTable({ data, daily }: { data: StoresData; daily: DailyData }) {
+function StoreTable({ data, daily, month }: { data: StoresData; daily: DailyData; month: MonthKey }) {
   const firstDate = data.days[0].date, lastDate = data.days[data.days.length - 1].date;
   const [from, setFrom] = useState<string>(firstDate);
   const [to, setTo] = useState<string>(lastDate);
@@ -452,11 +453,11 @@ function StoreTable({ data, daily }: { data: StoresData; daily: DailyData }) {
   useEffect(() => {
     if (!drill || catData) return;
     let live = true;
-    import("@/data/outlet-cat.json").then((m) => {
-      if (live) setCatData(m.default as unknown as OutletCatData);
+    loadMonthFile(month, "outlet-cat").then((d) => {
+      if (live) setCatData(d);
     });
     return () => { live = false; };
-  }, [drill, catData]);
+  }, [drill, catData, month]);
 
   const outlets = data.outlets;
   const lists = useMemo(() => ({

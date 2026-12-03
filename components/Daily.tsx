@@ -11,6 +11,7 @@ import DayLines, { type DayPoint } from "./DayLines";
 import DayHeads, { DayHeadDrill, type DayCrpRow, type DayHeadRow } from "./DayHeads";
 import DayByHead from "./DayByHead";
 import ExportCsv from "./ExportCsv";
+import { loadMonthFile, type MonthKey } from "@/lib/months";
 
 const STORE_GROUP_LABEL: Record<StoreGroup, string> = { all: "All stores", same: "Same stores" };
 const TYPE_LABEL: Record<StoreType, string> = { all: "Own and franchise", own: "Own stores", fran: "Franchise stores" };
@@ -97,7 +98,7 @@ const seriesOf = (rows: DayRow[], pick: (r: DayRow) => [number | null, number | 
     return { date: r.date, sply: r.prev, now, prev };
   });
 
-export default function Daily({ daily }: { daily: DailyData }) {
+export default function Daily({ daily, month = null }: { daily: DailyData; month?: MonthKey }) {
   const firstDate = daily.days[0].date, lastDate = daily.days[daily.days.length - 1].date;
   const [from, setFrom] = useState<string>(firstDate);
   const [to, setTo] = useState<string>(lastDate);
@@ -127,11 +128,11 @@ export default function Daily({ daily }: { daily: DailyData }) {
   // and the detail table
   useEffect(() => {
     let live = true;
-    import("@/data/daily-detail.json").then((m) => {
-      if (live) setDetail(m.default as unknown as DailyDetailData);
+    loadMonthFile(month, "daily-detail").then((d) => {
+      if (live) setDetail(d);
     });
     return () => { live = false; };
-  }, []);
+  }, [month]);
 
   const variant = cmp === "sply" ? daily.groups : daily.splmGroups;
   const g = variant[group];

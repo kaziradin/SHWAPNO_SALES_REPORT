@@ -649,3 +649,7 @@ td.name { max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
 .plusbtn { display: inline-grid; place-items: center; width: 22px; height: 22px; margin-right: 8px; border-radius: 6px; border: 1px solid #D8E0EA; background: #fff; color: #1f3a5f; font: inherit; font-weight: 700; line-height: 1; cursor: pointer; vertical-align: middle; }
 .plusbtn:hover { background: #EEF3FB; }
 .plusbtn:focus-visible { outline: 2px solid #1D4ED8; outline-offset: 2px; }
+
+/* the Month selector beside the title: the current month, or a frozen (final) month */
+.month-pick { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; }
+.month-pick select { font: inherit; font-weight: 600; min-height: 38px; padding: 6px 10px; border-radius: 8px; border: 1px solid #D8E0EA; background: #fff; color: #172033; min-width: 190px; }
