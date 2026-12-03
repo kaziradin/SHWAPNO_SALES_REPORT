@@ -3,8 +3,8 @@ value adj (OI) of each Division x Category Level 1 x Category Level 3 line, this
 same days last month.
 
 Sources
-- Sales rows (Oultet wise folder): "THIS <Mon>.csv", "SPLY <Mon>.csv" and "SPLM <Mon>.csv" for the month of the data
-  (e.g. "THIS Dec.csv"). Each row is a day, an outlet and an
+- Sales rows (Oultet wise folder): "THIS <Mon>.csv", "SPLY <Mon>.csv" and "SPLM <Mon>.csv", each picked by the dates it
+  holds (in December: "THIS Dec.csv", "SPLY Dec.csv" and "SPLM Nov.csv", which holds November). Each row is a day, an outlet and an
   article line with Article Division, Category L1 and Category L3, and POS NSI (sales) and POS GPV. The file's "Total" row
   has no date and no outlet, so it is left out.
 - OI rows (automation folder): the Detail sheet of "Day Wise Val Adj.xlsx", "...SPLY.xlsx" and "...SPLM.xlsx". Each row is
@@ -21,6 +21,7 @@ from collections import defaultdict
 from pathlib import Path
 
 import openpyxl
+from source_pick import pick
 
 ROOT = Path(__file__).resolve().parent.parent
 OUTLET_FOLDER = ROOT.parent.parent / "val adj" / "Oultet wise"
@@ -34,14 +35,9 @@ VAL_FILES = {"this": "Day Wise Val Adj.xlsx", "sply": "Day Wise Val Adj SPLY.xls
 UNMAPPED = ("(not mapped)", "", "")
 
 
-def sales_file(p, days):
-    """The sales file of a period for the month of the data, e.g. "SPLY Dec.csv" in December (any letter case)."""
-    mon = dt.date.fromisoformat(days[0]["date"][:10]).strftime("%b")
-    want = f"{SALES_KINDS[p]} {mon}.csv".lower()
-    found = [f for f in OUTLET_FOLDER.glob("*.csv") if f.name.lower() == want]
-    if not found:
-        raise SystemExit(f"No sales file '{SALES_KINDS[p]} {mon}.csv' in {OUTLET_FOLDER}")
-    return found[0]
+def sales_file(p, needed):
+    """The sales file of a period ("THIS Dec.csv", "SPLY Dec.csv", "SPLM Nov.csv"...) whose dates hold its days."""
+    return pick(OUTLET_FOLDER, SALES_KINDS[p], r"^\S+\s+[A-Za-z]{3}\.csv$", needed, f"{SALES_KINDS[p]} sales")
 
 
 def read_article_map():
@@ -116,7 +112,9 @@ def main():
     article_map = read_article_map()
     print(f"article map: {len(article_map)} articles")
 
-    sales = {p: read_sales(sales_file(p, days), period_days[p]) for p in ("this", "sply", "splm")}
+    files = {p: sales_file(p, period_days[p]) for p in ("this", "sply", "splm")}
+    print("Sales files:", ", ".join(f.name for f in files.values()))
+    sales = {p: read_sales(files[p], period_days[p]) for p in ("this", "sply", "splm")}
     oi = {p: read_oi(VAL_FOLDER / VAL_FILES[p], period_days[p], article_map) for p in ("this", "sply", "splm")}
 
     # every line that has sales or OI in any period

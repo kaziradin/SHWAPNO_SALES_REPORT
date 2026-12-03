@@ -5,8 +5,8 @@ data/daily.json, so the outlet figures use the same days as the Day wise and Cat
 
 Sources
 - Outlet-wise files in ../val adj/Oultet wise: one file per comparison, named like "This NOV DATE+OUTLET.csv",
-  "SPLY NOV DATE+OUTLET.csv" and "SPLM NOV DATE+OUTLET.csv". The file whose name has the month of the data is used
-  (the newest, if two match), so a file of another month is never read. Each row is a day and an outlet: POS NSI (sales), POS GPV and Footfall.
+  "SPLY NOV DATE+OUTLET.csv" and "SPLM NOV DATE+OUTLET.csv". The file whose dates hold the days of the comparison is
+  used (the newest, if two do), whatever month its name carries; a file of another month is never read. Each row is a day and an outlet: POS NSI (sales), POS GPV and Footfall.
   The "Total" rows are left out.
 - Zonal file in ../val adj/Oultet wise/ZONAL FILE: the newest "Zonal file_*.xlsx", sheet "Final_Zone Dis". Gives each
   outlet's division, format, leader, zonal manager, regional head and district.
@@ -31,6 +31,7 @@ from collections import defaultdict
 from pathlib import Path
 
 import openpyxl
+from source_pick import pick
 
 ROOT = Path(__file__).resolve().parent.parent
 OUTLET_FOLDER = ROOT.parent.parent / "val adj" / "Oultet wise"
@@ -45,11 +46,6 @@ KIND_RE = re.compile(r"^(This|SPLY|SPLM)\s.*DATE\+OUTLET\.csv$", re.IGNORECASE)
 
 def num(v):
     return float(v) if v not in (None, "") else 0.0
-
-
-def month_abbr(days):
-    """The month of the data as in the file names, e.g. "dec"."""
-    return dt.date.fromisoformat(days[0]["date"][:10]).strftime("%b").lower()
 
 
 def newest(paths):
@@ -246,14 +242,9 @@ def main():
         raise SystemExit(f"No zonal file in {ZONAL_FOLDER}: expected a name like 'Zonal file_nov26.xlsx'")
     kinds = {}
     for kind in ("This", "SPLY", "SPLM"):
-        # the file of this month: its name has the month of the data (e.g. "SPLY Dec DATE+OUTLET.csv" in December)
-        found = [p for p in OUTLET_FOLDER.glob("*.csv") if KIND_RE.match(p.name) and p.name.split()[0].lower() == kind.lower()
-                 and p.name.split()[1][:3].lower() == month_abbr(days)]
-        f = newest(found)
-        if f is None:
-            raise SystemExit(f"No {kind} outlet file for {month_abbr(days).title()} in {OUTLET_FOLDER}: "
-                             f"expected a name like '{kind} {month_abbr(days).title()} DATE+OUTLET.csv'")
-        kinds[kind] = f
+        # the file whose dates hold the days of this comparison (its name may carry either month)
+        key = {"This": "date", "SPLY": "sply", "SPLM": "splm"}[kind]
+        kinds[kind] = pick(OUTLET_FOLDER, kind, r"^\S+\s+\S+\s+DATE\+OUTLET\.csv$", {d[key][:10] for d in days}, f"{kind} outlet")
     if not OUTLET_DV.exists():
         raise SystemExit(f"Outlet_DV not found: {OUTLET_DV}")
 
