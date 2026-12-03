@@ -33,6 +33,7 @@ from collections import defaultdict
 from pathlib import Path
 
 import openpyxl
+from va_scope import Scope
 
 ROOT = Path(__file__).resolve().parent.parent
 SALES_FOLDER = ROOT.parent / "1. SALES FILE"
@@ -457,10 +458,15 @@ def main():
         print(f"Head {head} ({division}) is not in the monthly report: role taken from its division")
         return roles_by_division.get(division, "")
 
+    # the main value adj file decides which divisions, heads and CRPs the SPLY and SPLM value adj may have
+    scope = Scope(VAL_THIS, head_of)
     results = {}
     for cmp in COMPARISONS:
         this_rows = read_value_adj(VAL_THIS, THIS_VA_LAYOUT[cmp])
-        prev_rows = read_value_adj(prev_paths[cmp], PREV_VA_LAYOUT[cmp])
+        all_prev = read_value_adj(prev_paths[cmp], PREV_VA_LAYOUT[cmp])
+        prev_rows = [r for r in all_prev if scope.keeps(r[1], r[3], r[4])]
+        left_out = sum(r[5]["all"] for r in all_prev) - sum(r[5]["all"] for r in prev_rows)
+        print(f"{cmp} value adj left out (not in the main file): {left_out:,.0f}")
         this_days = {r[0] for r in this_rows}
         prev_days = {r[0] for r in prev_rows}
         if [d for d in days if d not in this_days] or [totals[d][cmp] for d in days if totals[d][cmp] not in prev_days]:

@@ -22,6 +22,7 @@ from pathlib import Path
 
 import openpyxl
 from source_pick import pick
+from va_scope import Scope
 
 ROOT = Path(__file__).resolve().parent.parent
 OUTLET_FOLDER = ROOT.parent.parent / "val adj" / "Oultet wise"
@@ -75,7 +76,7 @@ def read_sales(path, days):
     return agg
 
 
-def read_oi(path, days, article_map):
+def read_oi(path, days, article_map, keep=None):
     """(outlet, division, cat1, cat3) -> OI, summed over the days given. Articles with no map line go to '(not mapped)'."""
     wb = openpyxl.load_workbook(path, read_only=True, data_only=True)
     try:
@@ -85,7 +86,7 @@ def read_oi(path, days, article_map):
         agg = defaultdict(float)
         for r in rows:
             outlet = str(r[1] or "").strip()
-            if not outlet:
+            if not outlet or (keep and not keep(r[2], r[0])):
                 continue
             code = str(r[0] or "").strip()
             line = article_map.get(code, UNMAPPED)
@@ -115,7 +116,10 @@ def main():
     files = {p: sales_file(p, period_days[p]) for p in ("this", "sply", "splm")}
     print("Sales files:", ", ".join(f.name for f in files.values()))
     sales = {p: read_sales(files[p], period_days[p]) for p in ("this", "sply", "splm")}
-    oi = {p: read_oi(VAL_FOLDER / VAL_FILES[p], period_days[p], article_map) for p in ("this", "sply", "splm")}
+    # SPLY and SPLM keep only the divisions, heads and CRPs of the main value adj file
+    scope = Scope(VAL_FOLDER / VAL_FILES["this"])
+    keeps = {p: scope.detail_filter(VAL_FOLDER / VAL_FILES[p], article_map) if p != "this" else None for p in ("this", "sply", "splm")}
+    oi = {p: read_oi(VAL_FOLDER / VAL_FILES[p], period_days[p], article_map, keeps[p]) for p in ("this", "sply", "splm")}
 
     # every line that has sales or OI in any period
     keys = set()

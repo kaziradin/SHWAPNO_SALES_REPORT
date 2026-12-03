@@ -32,6 +32,7 @@ from pathlib import Path
 
 import openpyxl
 from source_pick import pick
+from va_scope import Scope, read_article_map
 
 ROOT = Path(__file__).resolve().parent.parent
 OUTLET_FOLDER = ROOT.parent.parent / "val adj" / "Oultet wise"
@@ -119,7 +120,7 @@ VAL_FOLDER = ROOT.parent.parent / "val adj" / "autmation for day wise val adj"
 VAL_FILES = {"this": "Day Wise Val Adj.xlsx", "sply": "Day Wise Val Adj SPLY.xlsx", "splm": "Day Wise Val Adj SPLM.xlsx"}
 
 
-def read_value_adj(path):
+def read_value_adj(path, keep=None):
     """Value adj (OI) of each outlet on each day, summed over the article and division rows of the Detail sheet.
     The 'Grand Total' row has no outlet and is left out. Returns {(ISO date, outlet code): value}."""
     wb = openpyxl.load_workbook(path, read_only=True, data_only=True)
@@ -130,7 +131,7 @@ def read_value_adj(path):
         out = defaultdict(float)
         for r in rows:
             code = str(cell(r, 1) or "").strip()
-            if not code:
+            if not code or (keep and not keep(cell(r, 2), cell(r, 0))):
                 continue
             for j, day in day_cols:
                 v = cell(r, j)
@@ -289,8 +290,11 @@ def main():
 
     # value adj (OI) of each outlet on each day, from the day-wise workbooks
     print("Value adj:", ", ".join(VAL_FILES.values()))
+    # SPLY and SPLM keep only the divisions, heads and CRPs of the main value adj file
+    scope, article_map = Scope(VAL_FOLDER / VAL_FILES["this"]), read_article_map()
+    keeps = {p: scope.detail_filter(VAL_FOLDER / VAL_FILES[p], article_map) if p != "this" else None for p in periods}
     for p in periods:
-        for (day, code), v in read_value_adj(VAL_FOLDER / VAL_FILES[p]).items():
+        for (day, code), v in read_value_adj(VAL_FOLDER / VAL_FILES[p], keeps[p]).items():
             for i in day_index[p].get(day, ()):
                 per[p][code][i][3] += v
 
